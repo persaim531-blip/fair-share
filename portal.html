@@ -32,11 +32,16 @@
         .search-bar select, .search-bar input { padding: 4px; margin-right: 10px; }
 
         /* Presentation Controls */
-        .controls { background-color: #fff3cd; border: 1px solid #ffeeba; padding: 10px; margin-bottom: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .controls { background-color: #fff3cd; border: 1px solid #ffeeba; padding: 10px; margin-bottom: 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
         .controls button { padding: 8px 15px; cursor: pointer; background: #005A2B; color: white; border: none; font-weight: bold; }
         .controls button.reset-btn { background: #d9534f; }
         .controls button.compare-btn { background: #1f5fa8; }
-        .controls select { padding: 6px; }
+        .ctrl-group { display: flex; align-items: center; gap: 6px; }
+        .ctrl-label { font-weight: bold; }
+        .seg { display: flex; }
+        .controls .seg button { background: #fff; color: #333; border: 1px solid #999; margin-left: -1px; }
+        .controls .seg button.active { background: #005A2B; color: #fff; border-color: #005A2B; position: relative; }
+        .controls .seg button[data-mode="current"].active { background: #d9534f; border-color: #d9534f; }
         .demo-help { flex-basis: 100%; font-size: 13px; }
         .demo-help summary { cursor: pointer; font-weight: bold; }
         .demo-help ol { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
@@ -56,6 +61,11 @@
         .num-zero { color: #d9534f; font-weight: bold; }
         .note { color: #666; font-size: 12px; margin: -10px 0 20px; }
         .badge { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 11px; background: #ffe3e0; color: #b02a20; border: 1px solid #f1b5af; border-radius: 3px; }
+
+        /* Results banner */
+        .banner { padding: 12px; margin-bottom: 20px; line-height: 1.6; border: 1px solid; border-left-width: 6px; }
+        .banner.current { background: #fdeceb; border-color: #d9534f; }
+        .banner.fair { background: #eef6f0; border-color: #005A2B; }
 
         /* Compare view */
         .compare-grid { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
@@ -90,23 +100,36 @@
         <!-- PRESENTATION CONTROLS (not a view; never hidden by showView) -->
         <div class="controls" id="controls">
             <strong>Presentation Controls:</strong>
-            <label>System:
-                <select id="mode-select" onchange="changeMode(this.value)">
-                    <option value="fair">Fair-Share (reserved seats + sub-slots)</option>
-                    <option value="current">Current system (one shared pool)</option>
-                </select>
-            </label>
-            <button id="advance-btn" onclick="handleAdvanceTime()">⏩ End Window</button>
-            <button class="compare-btn" onclick="openCompare()">📊 Compare both systems</button>
+
+            <div class="ctrl-group">
+                <span class="ctrl-label">Group:</span>
+                <div class="seg" id="group-seg">
+                    <button data-group="1" onclick="changeGroup(1)">1</button>
+                    <button data-group="2" onclick="changeGroup(2)">2</button>
+                    <button data-group="3" onclick="changeGroup(3)">3</button>
+                    <button data-group="4" onclick="changeGroup(4)">4</button>
+                </div>
+            </div>
+
+            <div class="ctrl-group">
+                <span class="ctrl-label">System:</span>
+                <div class="seg" id="mode-seg">
+                    <button data-mode="current" onclick="changeMode('current')">Current system</button>
+                    <button data-mode="fair" onclick="changeMode('fair')">Fair-Share</button>
+                </div>
+            </div>
+
+            <button onclick="openResults()">🔍 Show MTH 1305 sections</button>
+            <button class="compare-btn" onclick="openCompare()">📊 Compare all groups</button>
             <button class="reset-btn" onclick="window.location.href='index.html'">🔄 Back to Group Selection</button>
             <span id="group-status-text" style="font-weight: bold; color: #d9534f; margin-left: auto;"></span>
 
             <details class="demo-help">
-                <summary>How to demo (3 steps)</summary>
+                <summary>How to demo (about 1 minute)</summary>
                 <ol>
-                    <li>Enter as <strong>Group 4</strong> with the <strong>Current system</strong>: the popular sections (02 and 05) are already full.</li>
-                    <li>Switch to <strong>Fair-Share</strong>: the same Group 4 now has seats reserved for it.</li>
-                    <li>Click <strong>Compare both systems</strong> to see all four groups side by side.</li>
+                    <li>Click <strong>Group 4</strong> + <strong>Current system</strong>, then <strong>Show MTH 1305 sections</strong>: the popular sections (02 and 05) are already full for the last group.</li>
+                    <li>Click <strong>Fair-Share</strong>. The table updates and the same Group 4 now has seats reserved for it.</li>
+                    <li>Click <strong>Compare all groups</strong> to see the full result for all four groups side by side.</li>
                 </ol>
             </details>
         </div>
@@ -174,6 +197,8 @@
                 <span class="alert-text">Alert:</span> <span class="timer-text">Time left: 01:30:00</span>
             </div>
 
+            <div class="banner" id="results-banner"></div>
+
             <div id="add-action-container" class="hidden" style="margin-bottom: 15px; padding: 10px; background: #d4edda; border: 1px solid #c3e6cb;">
                 <button class="add-btn" onclick="addSelectedCourse()">Add Selected Course</button>
             </div>
@@ -235,6 +260,7 @@
             { id: "MTH 1305 05", time: "TR 11:00-12:20 PM",  type: "Mid-day",   days: "TR",  demand: 5 },
             { id: "MTH 1305 06", time: "TR 2:00-3:20 PM",    type: "Afternoon", days: "TR",  demand: 0 }
         ];
+        const POPULAR_DEMAND = 4;        // sections with at least this demand get the "High demand" badge
         const GROUP_SIZE = SECTION_DEFS.reduce((sum, d) => sum + d.demand, 0);  // students per group
         const TOTAL_STUDENTS = GROUP_SIZE * NUM_GROUPS;
         const SECTION_CAPACITY = SEATS_PER_GROUP * NUM_GROUPS;
@@ -254,6 +280,8 @@
         // --- HELPERS ---
         const courseCode = c => c.id.split(' ').slice(0, 2).join(' ');
         const isMathSection = c => courses.includes(c);
+        const modeName = m => m === 'fair' ? 'Fair-Share' : 'Current system';
+        const isViewShown = id => !document.getElementById(id).classList.contains('hidden');
 
         function getColorClass(type) {
             if (type === "Morning") return "sched-morning";
@@ -337,9 +365,11 @@
             ];
         }
 
+        // Jump straight to the state a given group sees when ITS window opens:
+        // all earlier groups have already registered (and rolled over their unused seats).
         function resetSimulation() {
             courses = buildCourses();
-            for (let g = 1; g < currentGroup; g++) {   // earlier groups already went
+            for (let g = 1; g < currentGroup; g++) {
                 groupTakes(courses, g, mode);
                 rollover(courses);
             }
@@ -361,7 +391,9 @@
             secondsLeft--;
             if (secondsLeft <= 0) {
                 secondsLeft = 0;
-                closeWindow(true);
+                isWindowOpen = false;
+                toast("Time is up. Pick a group or system to restart.");
+                updateUI();
                 return;
             }
             updateTimerText();
@@ -386,23 +418,30 @@
             window.scrollTo(0, 0);
         }
 
+        // Shortcut used by the controls bar and by the course dropdown
+        function openResults() {
+            if (!isWindowOpen) { toast("Add/Drop period closed. Pick a group or system to restart."); return; }
+            selectedRowIndex = null;
+            renderResultsTable();
+            showView('view-search-results');
+            document.getElementById('add-action-container').classList.add('hidden');
+        }
+
         function showResults() {
-            const select = document.getElementById('course-code-select');
-            if (select.value === "MTH 1305" && isWindowOpen) {
-                selectedRowIndex = null;
-                renderResultsTable();
-                showView('view-search-results');
-                document.getElementById('add-action-container').classList.add('hidden');
-            }
+            if (document.getElementById('course-code-select').value === "MTH 1305") openResults();
         }
 
         // --- RENDERING (live demo) ---
         function updateUI() {
             document.getElementById('header-group-display').innerText = currentGroup;
-            document.getElementById('header-mode-display').innerText =
-                mode === 'fair' ? 'Fair-Share' : 'Current system';
-            document.getElementById('mode-select').value = mode;
+            document.getElementById('header-mode-display').innerText = modeName(mode);
             updateTimerText();
+
+            // Highlight the active group / system buttons
+            document.querySelectorAll('#group-seg button').forEach(b =>
+                b.classList.toggle('active', parseInt(b.dataset.group) === currentGroup));
+            document.querySelectorAll('#mode-seg button').forEach(b =>
+                b.classList.toggle('active', b.dataset.mode === mode));
 
             // Info box
             const rule = mode === 'fair'
@@ -421,23 +460,7 @@
             document.getElementById('group-status-text').innerText =
                 isWindowOpen ? '' : `Group ${currentGroup}: window closed`;
 
-            if (!isWindowOpen) {
-                const onCompare = !document.getElementById('view-compare').classList.contains('hidden');
-                if (!onCompare) showView('view-main-menu');   // kicks out of add/drop AND results
-            }
-
-            // Advance button
-            const advanceBtn = document.getElementById('advance-btn');
-            if (isWindowOpen) {
-                advanceBtn.innerText = `⏩ End Group ${currentGroup}'s window`;
-                advanceBtn.style.backgroundColor = "#005A2B";
-            } else if (currentGroup < NUM_GROUPS) {
-                advanceBtn.innerText = `➡️ Start Group ${currentGroup + 1}`;
-                advanceBtn.style.backgroundColor = "#d9534f";
-            } else {
-                advanceBtn.innerText = "📊 See the comparison";
-                advanceBtn.style.backgroundColor = "#d9534f";
-            }
+            if (!isWindowOpen && !isViewShown('view-compare')) showView('view-main-menu');
 
             document.getElementById('drop-btn').disabled = !isWindowOpen;
             renderSchedules();
@@ -471,6 +494,15 @@
             tbody.innerHTML = '';
             const scheduleFull = mySchedule.length >= MAX_COURSES;
 
+            // Banner: which group and system we are looking at, and what it means
+            const popular = courses.filter(c => c.demand >= POPULAR_DEMAND);
+            const popularOpen = popular.filter(c => seatsLeft(c, mode) > 0).length;
+            const banner = document.getElementById('results-banner');
+            banner.className = `banner ${mode}`;
+            banner.innerHTML =
+                `<strong>Group ${currentGroup} of ${NUM_GROUPS} &middot; ${modeName(mode)}</strong><br>` +
+                `Popular sections with a seat open for you: <strong>${popularOpen} of ${popular.length}</strong>`;
+
             courses.forEach((course, index) => {
                 const totalOpen = course.totalSeats - course.totalTaken;
                 const open = Math.max(0, seatsLeft(course, mode));
@@ -490,7 +522,7 @@
                     : `${open}`;
 
                 const disabled = isAdded || open <= 0 || scheduleFull || !isWindowOpen;
-                const badge = course.demand >= 4 ? '<span class="badge">High demand</span>' : '';
+                const badge = course.demand >= POPULAR_DEMAND ? '<span class="badge">High demand</span>' : '';
 
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
@@ -641,48 +673,27 @@
             updateUI();
         }
 
-        function changeMode(newMode) {
+        // --- SWITCHING GROUP / SYSTEM (instant, no stepping through earlier groups) ---
+        function switchTo(newGroup, newMode) {
+            const wasOnResults = isViewShown('view-search-results');
+            currentGroup = newGroup;
             mode = newMode;
             resetSimulation();
-            showView('view-main-menu');
             document.getElementById('course-code-select').value = "";
-            toast(`Switched to ${mode === 'fair' ? 'Fair-Share' : 'the current system'}. Group ${currentGroup} restarted.`);
-            updateUI();
-        }
 
-        // --- ADVANCE TIME / ROLLOVER ---
-        function closeWindow(auto) {
-            isWindowOpen = false;
-            groupTakes(courses, currentGroup, mode);   // the rest of the group registers
-            toast(`${auto ? 'Time is up. ' : ''}Group ${currentGroup}'s window is now closed. The portal is locked for them.`);
-            updateUI();
-        }
-
-        function startNextGroup() {
-            const unused = courses.reduce((sum, c) => sum + Math.max(0, c.groupAlloc - c.groupTaken), 0);
-            rollover(courses);
-            currentGroup++;
-            isWindowOpen = true;
-            mySchedule = prefilledSchedule();
-            selectedRowIndex = null;
-            startTimer();
-
-            toast(mode === 'fair'
-                ? `Group ${currentGroup} is now active. ${unused} unused reserved seats rolled over.`
-                : `Group ${currentGroup} is now active. Whatever is left stays in the shared pool.`);
-            showView('view-main-menu');
-            updateUI();
-        }
-
-        function handleAdvanceTime() {
-            if (isWindowOpen) {
-                closeWindow(false);
-            } else if (currentGroup < NUM_GROUPS) {
-                startNextGroup();
+            if (wasOnResults) {
+                // Stay on the sections table so the presenter sees it change in place
+                renderResultsTable();
+                document.getElementById('add-action-container').classList.add('hidden');
             } else {
-                openCompare();
+                showView('view-main-menu');
             }
+            updateUI();
+            toast(`Group ${currentGroup} · ${modeName(mode)}`);
         }
+
+        function changeGroup(g) { if (g !== currentGroup || !isWindowOpen) switchTo(g, mode); }
+        function changeMode(m)  { if (m !== mode || !isWindowOpen) switchTo(currentGroup, m); }
 
         // --- INIT ---
         resetSimulation();
