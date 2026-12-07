@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Schedules - Add/Drop</title>
+    <style>
+        /* --- AUI PORTAL STYLING --- */
+        body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 0; background-color: #fff; color: #333; font-size: 14px; }
+        .header { background-color: #005A2B; color: white; padding: 10px 20px; font-size: 18px; font-weight: bold; display: flex; justify-content: space-between; }
+        .content { padding: 20px; max-width: 1200px; margin: 0 auto; }
+        h2 { font-size: 20px; color: #333; margin-top: 0; }
+
+        .alert-box { background-color: #f9f9f9; border: 1px solid #ccc; padding: 10px; margin-bottom: 20px; }
+        .alert-text { color: #d9534f; font-weight: bold; }
+
+        .info-box { background-color: #eef6f0; border: 1px solid #b7d8c2; padding: 10px; margin-bottom: 20px; line-height: 1.6; }
+        .info-box small { color: #666; }
+
+        .links { margin-bottom: 20px; }
+        .link { color: #005A2B; text-decoration: underline; cursor: pointer; font-size: 16px; margin-right: 20px; }
+        .link.disabled { color: #999; text-decoration: none; cursor: default; pointer-events: none; }
+        .back-link { color: #005A2B; text-decoration: none; font-weight: bold; cursor: pointer; display: inline-block; margin-bottom: 15px; }
+        .back-link:hover { text-decoration: underline; }
+
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 13px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #e6e6e6; font-weight: bold; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+
+        .search-bar { margin-bottom: 20px; padding: 10px; border: 1px solid #ccc; background: #f9f9f9; }
+        .search-bar select, .search-bar input { padding: 4px; margin-right: 10px; }
+
+        /* Presentation Controls */
+        .controls { background-color: #fff3cd; border: 1px solid #ffeeba; padding: 10px; margin-bottom: 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .controls button { padding: 8px 15px; cursor: pointer; background: #005A2B; color: white; border: none; font-weight: bold; }
+        .controls button.reset-btn { background: #d9534f; }
+        .controls button.compare-btn { background: #1f5fa8; }
+        .controls select { padding: 6px; }
+        .demo-help { flex-basis: 100%; font-size: 13px; }
+        .demo-help summary { cursor: pointer; font-weight: bold; }
+        .demo-help ol { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
+
+        .sched-morning { background-color: #d4edda !important; }
+        .sched-midday { background-color: #cce5ff !important; }
+        .sched-afternoon { background-color: #fff3cd !important; }
+        .sched-tr { border-left: 4px solid #005A2B !important; }
+
+        .hidden { display: none !important; }
+        .add-btn { background: #005A2B; color: white; padding: 5px 15px; border: none; cursor: pointer; }
+        .drop-btn { background: #d9534f; color: white; padding: 6px 16px; border: none; cursor: pointer; }
+        .drop-btn:disabled { background: #bbb; cursor: default; }
+        .seat-highlight { color: #005A2B; font-weight: bold; }
+        .status-open { color: #005A2B; font-weight: bold; }
+        .status-full { color: #d9534f; font-weight: bold; }
+        .num-zero { color: #d9534f; font-weight: bold; }
+        .note { color: #666; font-size: 12px; margin: -10px 0 20px; }
+        .badge { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 11px; background: #ffe3e0; color: #b02a20; border: 1px solid #f1b5af; border-radius: 3px; }
+
+        /* Compare view */
+        .compare-grid { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+        .compare-card { flex: 1; min-width: 300px; border: 1px solid #ccc; border-top-width: 5px; padding: 15px; }
+        .compare-card.current { border-top-color: #d9534f; }
+        .compare-card.fair { border-top-color: #005A2B; }
+        .compare-card h3 { margin: 0 0 4px; }
+        .compare-card .sub { color: #666; font-size: 12px; margin-bottom: 12px; }
+        .bar-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+        .bar-label { width: 62px; font-weight: bold; }
+        .bar-track { flex: 1; background: #e6e6e6; height: 22px; }
+        .bar-fill { background: #005A2B; height: 100%; }
+        .bar-val { width: 120px; text-align: right; font-size: 13px; }
+        .card-stats { margin-top: 12px; padding-top: 10px; border-top: 1px solid #eee; line-height: 1.7; }
+        .takeaway { background: #eef6f0; border: 1px solid #b7d8c2; padding: 12px; margin-bottom: 20px; line-height: 1.6; }
+        details.more { margin-bottom: 20px; }
+        details.more summary { cursor: pointer; font-weight: bold; margin-bottom: 10px; }
+
+        /* Toast */
+        #toast { position: fixed; bottom: 20px; right: 20px; max-width: 360px; background: #333; color: #fff; padding: 12px 16px; border-radius: 4px; opacity: 0; pointer-events: none; transition: opacity 0.3s; z-index: 10; }
+        #toast.show { opacity: 0.95; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div>Course Schedules</div>
+        <div style="font-size: 14px;">Simulating: Group <span id="header-group-display">1</span> &middot; <span id="header-mode-display"></span></div>
+    </div>
+
+    <div class="content">
+        <!-- PRESENTATION CONTROLS (not a view; never hidden by showView) -->
+        <div class="controls" id="controls">
+            <strong>Presentation Controls:</strong>
+            <label>System:
+                <select id="mode-select" onchange="changeMode(this.value)">
+                    <option value="fair">Fair-Share (reserved seats + sub-slots)</option>
+                    <option value="current">Current system (one shared pool)</option>
+                </select>
+            </label>
+            <button id="advance-btn" onclick="handleAdvanceTime()">⏩ End Window</button>
+            <button class="compare-btn" onclick="openCompare()">📊 Compare both systems</button>
+            <button class="reset-btn" onclick="window.location.href='index.html'">🔄 Back to Group Selection</button>
+            <span id="group-status-text" style="font-weight: bold; color: #d9534f; margin-left: auto;"></span>
+
+            <details class="demo-help">
+                <summary>How to demo (3 steps)</summary>
+                <ol>
+                    <li>Enter as <strong>Group 4</strong> with the <strong>Current system</strong>: the popular sections (02 and 05) are already full.</li>
+                    <li>Switch to <strong>Fair-Share</strong>: the same Group 4 now has seats reserved for it.</li>
+                    <li>Click <strong>Compare both systems</strong> to see all four groups side by side.</li>
+                </ol>
+            </details>
+        </div>
+
+        <!-- VIEW 1: MAIN MENU -->
+        <div id="view-main-menu">
+            <h2>Add/Drop</h2>
+            <div class="alert-box">
+                <span class="alert-text">Alert:</span> <span class="timer-text">Time left: 01:30:00</span>
+            </div>
+
+            <div class="info-box" id="info-box"></div>
+
+            <p><strong>Current Term:</strong> 2026-2027 Academic Year - Fall Semester</p>
+
+            <div class="links">
+                <span id="link-add-drop" class="link" onclick="showView('view-add-drop')">➕ Add/Drop Courses</span>
+                <span class="link disabled">🔍 Course Search</span>
+            </div>
+
+            <h3>Your Schedule</h3>
+            <table id="main-schedule-table">
+                <thead>
+                    <tr><th>Course</th><th>Title</th><th>Status</th></tr>
+                </thead>
+                <tbody id="main-schedule-body"></tbody>
+            </table>
+            <p class="note">The first five courses are placeholders so the student is adding their last course.</p>
+        </div>
+
+        <!-- VIEW 2: ADD/DROP MENU -->
+        <div id="view-add-drop" class="hidden">
+            <span class="back-link" onclick="showView('view-main-menu')">⬅ Back to Main Menu</span>
+            <h2>Add/Drop Courses</h2>
+            <div class="alert-box">
+                <span class="alert-text">Alert:</span> <span class="timer-text">Time left: 01:30:00</span>
+            </div>
+
+            <div class="search-bar">
+                <label><strong>Course Code:</strong></label>
+                <select id="course-code-select" onchange="showResults()">
+                    <option value="">-- Select Course --</option>
+                    <option value="MTH 1305">MTH 1305 - Mathematics for Business</option>
+                </select>
+                <span style="color: #999; margin-left: 20px;">(Other fields disabled for prototype)</span>
+            </div>
+
+            <h3>Your Schedule</h3>
+            <table id="ad-schedule-table">
+                <thead>
+                    <tr><th>Drop</th><th>Code</th><th>Title</th><th>Schedule</th><th>Status</th></tr>
+                </thead>
+                <tbody id="ad-schedule-body"></tbody>
+            </table>
+            <button id="drop-btn" class="drop-btn" onclick="dropSelected()">Drop Selected Courses</button>
+        </div>
+
+        <!-- VIEW 3: SEARCH RESULTS -->
+        <div id="view-search-results" class="hidden">
+            <span class="back-link" onclick="showView('view-add-drop')">⬅ Back to Add/Drop Menu</span> |
+            <span class="back-link" onclick="showView('view-main-menu')">⬅ Back to Main Menu</span>
+
+            <h2>Search Results</h2>
+            <div class="alert-box">
+                <span class="alert-text">Alert:</span> <span class="timer-text">Time left: 01:30:00</span>
+            </div>
+
+            <div id="add-action-container" class="hidden" style="margin-bottom: 15px; padding: 10px; background: #d4edda; border: 1px solid #c3e6cb;">
+                <button class="add-btn" onclick="addSelectedCourse()">Add Selected Course</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Add</th>
+                        <th>Section</th>
+                        <th>Faculty</th>
+                        <th>Open in total (all groups)</th>
+                        <th>Open for you</th>
+                        <th>Status</th>
+                        <th>Schedule</th>
+                    </tr>
+                </thead>
+                <tbody id="results-body"></tbody>
+            </table>
+            <p class="note" id="seat-note"></p>
+        </div>
+
+        <!-- VIEW 4: COMPARE BOTH SYSTEMS -->
+        <div id="view-compare" class="hidden">
+            <span class="back-link" onclick="showView('view-main-menu')">⬅ Back to Main Menu</span>
+            <h2>Current system vs Fair-Share</h2>
+            <p id="compare-intro"></p>
+
+            <div class="compare-grid" id="compare-grid"></div>
+
+            <div class="takeaway" id="takeaway"></div>
+
+            <details class="more">
+                <summary>Section-by-section details</summary>
+                <p class="note" style="margin-top:0">Each cell shows seats obtained / seats wanted by that group. Red = the group got none of the seats it wanted in that section.</p>
+                <div id="compare-details"></div>
+            </details>
+
+            <p class="note">Scaled-down model with demand set by us (sections 02 and 05 are the popular ones). It illustrates the allocation logic; it is not real AUI data. "First choice" means the section a student wanted most.</p>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        // --- CONSTANTS (edit these to tune the demo) ---
+        const NUM_GROUPS = 4;
+        const SEATS_PER_GROUP = 3;       // seats reserved for each group in each section
+        const MAX_COURSES = 6;
+        const WINDOW_SECONDS = 90 * 60;  // 01:30:00
+        const SUBSLOTS = 3;              // Fair-Share splits each group into this many sub-slots
+
+        // Seeded demand: how many students PER GROUP want each section as their first choice.
+        // 02 (MWF 12:00) and 05 (TR 11:00) are the popular ones.
+        const SECTION_DEFS = [
+            { id: "MTH 1305 01", time: "MWF 8:00-8:50 AM",   type: "Morning",   days: "MWF", demand: 1 },
+            { id: "MTH 1305 02", time: "MWF 12:00-12:50 PM", type: "Mid-day",   days: "MWF", demand: 5 },
+            { id: "MTH 1305 03", time: "MWF 3:00-3:50 PM",   type: "Afternoon", days: "MWF", demand: 1 },
+            { id: "MTH 1305 04", time: "TR 8:00-9:20 AM",    type: "Morning",   days: "TR",  demand: 0 },
+            { id: "MTH 1305 05", time: "TR 11:00-12:20 PM",  type: "Mid-day",   days: "TR",  demand: 5 },
+            { id: "MTH 1305 06", time: "TR 2:00-3:20 PM",    type: "Afternoon", days: "TR",  demand: 0 }
+        ];
+        const GROUP_SIZE = SECTION_DEFS.reduce((sum, d) => sum + d.demand, 0);  // students per group
+        const TOTAL_STUDENTS = GROUP_SIZE * NUM_GROUPS;
+        const SECTION_CAPACITY = SEATS_PER_GROUP * NUM_GROUPS;
+
+        // --- STATE ---
+        const params = new URLSearchParams(window.location.search);
+        let currentGroup = Math.min(Math.max(parseInt(params.get('group')) || 1, 1), NUM_GROUPS);
+        let mode = params.get('mode') === 'current' ? 'current' : 'fair';
+        let courses = [];
+        let mySchedule = [];
+        let selectedRowIndex = null;
+        let isWindowOpen = true;
+        let secondsLeft = WINDOW_SECONDS;
+        let timerId = null;
+        let toastId = null;
+
+        // --- HELPERS ---
+        const courseCode = c => c.id.split(' ').slice(0, 2).join(' ');
+        const isMathSection = c => courses.includes(c);
+
+        function getColorClass(type) {
+            if (type === "Morning") return "sched-morning";
+            if (type === "Mid-day") return "sched-midday";
+            return "sched-afternoon";
+        }
+
+        function formatTime(s) {
+            const h = String(Math.floor(s / 3600)).padStart(2, '0');
+            const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+            const sec = String(s % 60).padStart(2, '0');
+            return `${h}:${m}:${sec}`;
+        }
+
+        function toast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            clearTimeout(toastId);
+            toastId = setTimeout(() => t.classList.remove('show'), 4500);
+        }
+
+        // --- SIMULATION CORE (works on any list of sections, so Compare can reuse it) ---
+        function buildCourses() {
+            return SECTION_DEFS.map(d => ({
+                ...d,
+                name: "Mathematics for Business",
+                prof: "Faculty",
+                totalSeats: SECTION_CAPACITY,
+                groupAlloc: SEATS_PER_GROUP,
+                groupTaken: 0,
+                totalTaken: 0,
+                byGroup: new Array(NUM_GROUPS).fill(0)
+            }));
+        }
+
+        // Seats the current group can still take in a section under system m
+        function seatsLeft(c, m) {
+            return m === 'fair'
+                ? c.groupAlloc - c.groupTaken
+                : c.totalSeats - c.totalTaken;
+        }
+
+        // The group's students take seats according to demand. Seats already taken
+        // by the user count toward the group's demand, so they are not double counted.
+        function groupTakes(list, g, m) {
+            list.forEach(c => {
+                const want = Math.max(0, c.demand - c.groupTaken);
+                const extra = Math.min(want, Math.max(0, seatsLeft(c, m)));
+                c.groupTaken += extra;
+                c.totalTaken += extra;
+                c.byGroup[g - 1] += extra;
+            });
+        }
+
+        // Unused reserved seats move to the next group (base allocation + leftovers)
+        function rollover(list) {
+            list.forEach(c => {
+                c.groupAlloc = SEATS_PER_GROUP + (c.groupAlloc - c.groupTaken);
+                c.groupTaken = 0;
+            });
+        }
+
+        function runFullSimulation(m) {
+            const list = buildCourses();
+            for (let g = 1; g <= NUM_GROUPS; g++) {
+                groupTakes(list, g, m);
+                rollover(list);
+            }
+            return list;
+        }
+
+        // --- LIVE DEMO SETUP ---
+        function prefilledSchedule() {
+            return [
+                { id: "ECO 1301 01", name: "Principles of Economics", time: "MWF 10:00-10:50 AM", type: "Morning",   sample: true },
+                { id: "ENG 1301 02", name: "Academic Writing",        time: "MWF 1:00-1:50 PM",   type: "Mid-day",   sample: true },
+                { id: "HUM 1301 03", name: "Intro to Humanities",     time: "TR 9:30-10:50 AM",   type: "Morning",   sample: true },
+                { id: "CSC 1301 01", name: "Computing Fundamentals",  time: "TR 12:30-1:50 PM",   type: "Mid-day",   sample: true },
+                { id: "SSC 1301 04", name: "Social Science Methods",  time: "TR 3:30-4:50 PM",    type: "Afternoon", sample: true }
+            ];
+        }
+
+        function resetSimulation() {
+            courses = buildCourses();
+            for (let g = 1; g < currentGroup; g++) {   // earlier groups already went
+                groupTakes(courses, g, mode);
+                rollover(courses);
+            }
+            mySchedule = prefilledSchedule();
+            isWindowOpen = true;
+            selectedRowIndex = null;
+            startTimer();
+        }
+
+        // --- TIMER ---
+        function startTimer() {
+            clearInterval(timerId);
+            secondsLeft = WINDOW_SECONDS;
+            timerId = setInterval(tick, 1000);
+        }
+
+        function tick() {
+            if (!isWindowOpen) return;
+            secondsLeft--;
+            if (secondsLeft <= 0) {
+                secondsLeft = 0;
+                closeWindow(true);
+                return;
+            }
+            updateTimerText();
+        }
+
+        function updateTimerText() {
+            const label = mode === 'fair' ? 'sub-slot' : 'registration window';
+            const msg = isWindowOpen
+                ? `Time left in your ${label}: ${formatTime(secondsLeft)}`
+                : "Add/Drop period closed.";
+            document.querySelectorAll('.timer-text').forEach(el => el.innerText = msg);
+        }
+
+        // --- VIEW NAVIGATION ---
+        function showView(viewId) {
+            // Only touch views, never the controls bar
+            document.querySelectorAll('[id^="view-"]').forEach(div => div.classList.add('hidden'));
+            document.getElementById(viewId).classList.remove('hidden');
+            if (viewId === 'view-add-drop') {
+                document.getElementById('course-code-select').value = "";  // allows reopening results
+            }
+            window.scrollTo(0, 0);
+        }
+
+        function showResults() {
+            const select = document.getElementById('course-code-select');
+            if (select.value === "MTH 1305" && isWindowOpen) {
+                selectedRowIndex = null;
+                renderResultsTable();
+                showView('view-search-results');
+                document.getElementById('add-action-container').classList.add('hidden');
+            }
+        }
+
+        // --- RENDERING (live demo) ---
+        function updateUI() {
+            document.getElementById('header-group-display').innerText = currentGroup;
+            document.getElementById('header-mode-display').innerText =
+                mode === 'fair' ? 'Fair-Share' : 'Current system';
+            document.getElementById('mode-select').value = mode;
+            updateTimerText();
+
+            // Info box
+            const rule = mode === 'fair'
+                ? `${SEATS_PER_GROUP} seats are reserved for each group in every section. Unused seats roll over to the next group.`
+                : `All ${SECTION_CAPACITY} seats in each section are shared: first come, first served.`;
+            const load = mode === 'fair'
+                ? `at most ${Math.ceil(GROUP_SIZE / SUBSLOTS)} students log in at once (${GROUP_SIZE} students split into ${SUBSLOTS} sub-slots)`
+                : `all ${GROUP_SIZE} students of the group log in at once`;
+            document.getElementById('info-box').innerHTML =
+                `<strong>Group ${currentGroup} of ${NUM_GROUPS}</strong><br>${rule}<br>` +
+                `Portal load: ${load}.<br>` +
+                `<small>Scaled-down model: ${TOTAL_STUDENTS} students in total.</small>`;
+
+            // Link + window state
+            document.getElementById('link-add-drop').classList.toggle('disabled', !isWindowOpen);
+            document.getElementById('group-status-text').innerText =
+                isWindowOpen ? '' : `Group ${currentGroup}: window closed`;
+
+            if (!isWindowOpen) {
+                const onCompare = !document.getElementById('view-compare').classList.contains('hidden');
+                if (!onCompare) showView('view-main-menu');   // kicks out of add/drop AND results
+            }
+
+            // Advance button
+            const advanceBtn = document.getElementById('advance-btn');
+            if (isWindowOpen) {
+                advanceBtn.innerText = `⏩ End Group ${currentGroup}'s window`;
+                advanceBtn.style.backgroundColor = "#005A2B";
+            } else if (currentGroup < NUM_GROUPS) {
+                advanceBtn.innerText = `➡️ Start Group ${currentGroup + 1}`;
+                advanceBtn.style.backgroundColor = "#d9534f";
+            } else {
+                advanceBtn.innerText = "📊 See the comparison";
+                advanceBtn.style.backgroundColor = "#d9534f";
+            }
+
+            document.getElementById('drop-btn').disabled = !isWindowOpen;
+            renderSchedules();
+        }
+
+        function renderSchedules() {
+            const mainBody = document.getElementById('main-schedule-body');
+            const adBody = document.getElementById('ad-schedule-body');
+            mainBody.innerHTML = '';
+            adBody.innerHTML = '';
+
+            for (let i = 0; i < MAX_COURSES; i++) {
+                const course = mySchedule[i];
+
+                const mainTr = document.createElement('tr');
+                mainTr.innerHTML = course
+                    ? `<td>${course.id}</td><td>${course.name}</td><td>Current</td>`
+                    : `<td>&nbsp;</td><td></td><td></td>`;
+                mainBody.appendChild(mainTr);
+
+                const adTr = document.createElement('tr');
+                adTr.innerHTML = course
+                    ? `<td><input type="checkbox" data-index="${i}" ${isWindowOpen ? '' : 'disabled'}></td><td>${course.id}</td><td>${course.name}</td><td class="${getColorClass(course.type)}">${course.time}</td><td>Current</td>`
+                    : `<td></td><td></td><td></td><td></td><td></td>`;
+                adBody.appendChild(adTr);
+            }
+        }
+
+        function renderResultsTable() {
+            const tbody = document.getElementById('results-body');
+            tbody.innerHTML = '';
+            const scheduleFull = mySchedule.length >= MAX_COURSES;
+
+            courses.forEach((course, index) => {
+                const totalOpen = course.totalSeats - course.totalTaken;
+                const open = Math.max(0, seatsLeft(course, mode));
+                const rolled = course.groupAlloc - SEATS_PER_GROUP;
+
+                // Block ANY section of a course already on the schedule
+                const isAdded = mySchedule.some(c => courseCode(c) === courseCode(course));
+
+                let statusText = "Open", statusClass = "status-open";
+                if (open <= 0) {
+                    statusClass = "status-full";
+                    statusText = (mode === 'fair' && totalOpen > 0) ? "Full for your group" : "Full";
+                }
+
+                const forYou = mode === 'fair'
+                    ? `${open} of ${course.groupAlloc}` + (rolled > 0 ? `<br><small style="font-weight:normal;color:#666">(incl. ${rolled} rolled over)</small>` : '')
+                    : `${open}`;
+
+                const disabled = isAdded || open <= 0 || scheduleFull || !isWindowOpen;
+                const badge = course.demand >= 4 ? '<span class="badge">High demand</span>' : '';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><input type="checkbox" name="courseSelect" onchange="handleCheckbox(${index})" ${disabled ? 'disabled' : ''}></td>
+                    <td>${course.id}${badge}</td>
+                    <td>${course.prof}</td>
+                    <td>${totalOpen} / ${course.totalSeats}</td>
+                    <td class="seat-highlight">${forYou}</td>
+                    <td class="${statusClass}">${statusText}</td>
+                    <td class="${getColorClass(course.type)} ${course.days === 'TR' ? 'sched-tr' : ''}">${course.time}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('seat-note').innerText = mode === 'fair'
+                ? "Seats that are open in total but not open for you are reserved for later groups."
+                : "Current system: every seat goes to whoever registers first.";
+        }
+
+        // --- COMPARE VIEW ---
+        function groupResults(list) {
+            // For each group: how many students got a seat in the section they wanted
+            return Array.from({ length: NUM_GROUPS }, (_, g) =>
+                list.reduce((sum, c) => sum + Math.min(c.byGroup[g], c.demand), 0));
+        }
+
+        function detailTable(list) {
+            const rows = list.map(c => {
+                const cells = c.byGroup.map(n => {
+                    const bad = n === 0 && c.demand > 0;
+                    return `<td class="${bad ? 'num-zero' : ''}">${n} / ${c.demand}</td>`;
+                }).join('');
+                return `<tr><td>${c.id}</td><td class="${getColorClass(c.type)}">${c.time}</td>${cells}</tr>`;
+            }).join('');
+            const heads = Array.from({ length: NUM_GROUPS }, (_, g) => `<th>Group ${g + 1}</th>`).join('');
+            return `<table><thead><tr><th>Section</th><th>Schedule</th>${heads}</tr></thead><tbody>${rows}</tbody></table>`;
+        }
+
+        function renderCompare() {
+            document.getElementById('compare-intro').innerText =
+                `Same ${TOTAL_STUDENTS} students (${NUM_GROUPS} groups of ${GROUP_SIZE}), same ${SECTION_DEFS.length} sections, same demand. Only the allocation rule changes.`;
+
+            const systems = [
+                { key: 'current', title: 'Current system', sub: 'One shared pool, first come first served', peak: `${GROUP_SIZE} students log in at once` },
+                { key: 'fair',    title: 'Fair-Share',     sub: 'Reserved seats per group + rollover + sub-slots', peak: `${Math.ceil(GROUP_SIZE / SUBSLOTS)} students per sub-slot` }
+            ];
+
+            const summary = {};
+            const grid = document.getElementById('compare-grid');
+            const details = document.getElementById('compare-details');
+            grid.innerHTML = '';
+            details.innerHTML = '';
+
+            systems.forEach(s => {
+                const list = runFullSimulation(s.key);
+                const got = groupResults(list);
+                const pcts = got.map(n => Math.round(n / GROUP_SIZE * 100));
+                const total = got.reduce((a, b) => a + b, 0);
+                summary[s.key] = { got, pcts, total, best: Math.max(...pcts), worst: Math.min(...pcts) };
+
+                const bars = got.map((n, g) => `
+                    <div class="bar-row">
+                        <span class="bar-label">Group ${g + 1}</span>
+                        <div class="bar-track"><div class="bar-fill" style="width:${pcts[g]}%"></div></div>
+                        <span class="bar-val">${n} / ${GROUP_SIZE} (${pcts[g]}%)</span>
+                    </div>`).join('');
+
+                const card = document.createElement('div');
+                card.className = `compare-card ${s.key}`;
+                card.innerHTML = `
+                    <h3>${s.title}</h3>
+                    <div class="sub">${s.sub}</div>
+                    <div><strong>Students who got their first-choice section</strong></div>
+                    ${bars}
+                    <div class="card-stats">
+                        Gap between best and worst group: <strong>${summary[s.key].best - summary[s.key].worst} points</strong><br>
+                        Peak portal load: <strong>${s.peak}</strong>
+                    </div>`;
+                grid.appendChild(card);
+
+                details.innerHTML += `<h4>${s.title}</h4>${detailTable(list)}`;
+            });
+
+            const cur = summary.current, fair = summary.fair;
+            const sameTotal = cur.total === fair.total;
+            document.getElementById('takeaway').innerHTML =
+                `<strong>What to notice</strong><br>` +
+                `Current system: the best-off group got ${cur.best}% of its first choices and the worst-off group got ${cur.worst}%. ` +
+                `Fair-Share: from ${fair.worst}% to ${fair.best}%.<br>` +
+                (sameTotal
+                    ? `Both systems give first choice to the same number of students (${cur.total} of ${TOTAL_STUDENTS}). Fair-Share does not create seats, it spreads the popular ones across groups: early groups get a bit less, the last group gets much more. Giving everyone their first choice would take more seats or sections, which is the capacity problem the survey also raised.`
+                    : `First choices met overall: ${cur.total} of ${TOTAL_STUDENTS} (current) vs ${fair.total} of ${TOTAL_STUDENTS} (Fair-Share).`);
+        }
+
+        function openCompare() {
+            renderCompare();
+            showView('view-compare');
+        }
+
+        // --- ACTIONS ---
+        function handleCheckbox(index) {
+            const checkboxes = document.getElementsByName('courseSelect');
+            checkboxes.forEach((cb, i) => { if (i !== index) cb.checked = false; });
+
+            if (checkboxes[index].checked) {
+                selectedRowIndex = index;
+                document.getElementById('add-action-container').classList.remove('hidden');
+            } else {
+                selectedRowIndex = null;
+                document.getElementById('add-action-container').classList.add('hidden');
+            }
+        }
+
+        function addSelectedCourse() {
+            if (!isWindowOpen) { toast("Add/Drop period closed."); return; }
+            if (selectedRowIndex === null || mySchedule.length >= MAX_COURSES) return;
+
+            const course = courses[selectedRowIndex];
+            if (mySchedule.some(c => courseCode(c) === courseCode(course))) return;
+            if (seatsLeft(course, mode) <= 0) { toast("No seats left for you in that section."); return; }
+
+            course.totalTaken += 1;
+            course.groupTaken += 1;
+            mySchedule.push(course);
+
+            selectedRowIndex = null;
+            showView('view-main-menu');
+            document.getElementById('course-code-select').value = "";
+            toast(`${course.id} added to your schedule.`);
+            updateUI();
+        }
+
+        function dropSelected() {
+            if (!isWindowOpen) return;
+            const boxes = document.querySelectorAll('#ad-schedule-body input[type=checkbox]:checked');
+            const indexes = [...boxes].map(b => parseInt(b.dataset.index)).sort((a, b) => b - a);
+            if (indexes.length === 0) { toast("Select at least one course to drop."); return; }
+
+            indexes.forEach(i => {
+                const c = mySchedule[i];
+                if (isMathSection(c)) {          // release the seat back to the pool
+                    c.totalTaken -= 1;
+                    c.groupTaken -= 1;
+                }
+                mySchedule.splice(i, 1);
+            });
+            toast(`${indexes.length} course(s) dropped.`);
+            updateUI();
+        }
+
+        function changeMode(newMode) {
+            mode = newMode;
+            resetSimulation();
+            showView('view-main-menu');
+            document.getElementById('course-code-select').value = "";
+            toast(`Switched to ${mode === 'fair' ? 'Fair-Share' : 'the current system'}. Group ${currentGroup} restarted.`);
+            updateUI();
+        }
+
+        // --- ADVANCE TIME / ROLLOVER ---
+        function closeWindow(auto) {
+            isWindowOpen = false;
+            groupTakes(courses, currentGroup, mode);   // the rest of the group registers
+            toast(`${auto ? 'Time is up. ' : ''}Group ${currentGroup}'s window is now closed. The portal is locked for them.`);
+            updateUI();
+        }
+
+        function startNextGroup() {
+            const unused = courses.reduce((sum, c) => sum + Math.max(0, c.groupAlloc - c.groupTaken), 0);
+            rollover(courses);
+            currentGroup++;
+            isWindowOpen = true;
+            mySchedule = prefilledSchedule();
+            selectedRowIndex = null;
+            startTimer();
+
+            toast(mode === 'fair'
+                ? `Group ${currentGroup} is now active. ${unused} unused reserved seats rolled over.`
+                : `Group ${currentGroup} is now active. Whatever is left stays in the shared pool.`);
+            showView('view-main-menu');
+            updateUI();
+        }
+
+        function handleAdvanceTime() {
+            if (isWindowOpen) {
+                closeWindow(false);
+            } else if (currentGroup < NUM_GROUPS) {
+                startNextGroup();
+            } else {
+                openCompare();
+            }
+        }
+
+        // --- INIT ---
+        resetSimulation();
+        updateUI();
+    </script>
+</body>
+</html>
